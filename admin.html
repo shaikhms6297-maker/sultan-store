@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Admin</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#f3f5f9;--surface:#fff;--ink:#16213a;--muted:#66728f;--line:#dde3ee;--brand:#2f6fe4;--brand-ink:#fff;--side:#0f1b36;--side-ink:#b7c4e4;--warn:#b45309;--bad:#b91c1c;--ok:#15803d;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1020;--surface:#141b2f;--ink:#e8edfb;--muted:#93a0c4;--line:#26304d;--brand:#5b9bff;--brand-ink:#04142e;--side:#080d1a;--side-ink:#8d9bc0;--warn:#fbbf24;--bad:#f87171;--ok:#4ade80}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);display:flex;min-height:100vh}
+aside{width:200px;background:var(--side);color:var(--side-ink);padding:20px 12px;display:flex;flex-direction:column;gap:4px;flex-shrink:0}
+aside h1{font-size:16px;margin:0 8px 18px;color:#fff}aside button{all:unset;cursor:pointer;padding:9px 12px;border-radius:8px}
+aside button:hover{background:rgba(255,255,255,.07)}aside button[aria-current="page"]{background:var(--brand);color:var(--brand-ink);font-weight:700}.out{margin-top:auto!important}
+main{flex:1;min-width:0;padding:24px 28px}h2{margin:0 0 4px;font-size:22px}.sub{color:var(--muted);margin:0 0 16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.stat b{display:block;font-size:24px}.stat span{color:var(--muted);font-size:13px}
+input,select,textarea{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);width:100%}
+.btn{font:inherit;cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);width:auto}
+.btn.primary{background:var(--brand);color:var(--brand-ink);border-color:var(--brand);font-weight:700}.btn.danger{color:var(--bad)}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}.tools select,.tools input{width:auto}
+.wrap{overflow-x:auto;padding:0}table{width:100%;border-collapse:collapse;min-width:640px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:13px;color:var(--muted);font-weight:500}
+td input[type=number]{width:110px}td input[type=checkbox]{width:auto}
+.hot{background:color-mix(in srgb,var(--warn) 14%,transparent)}.empty{padding:26px;text-align:center;color:var(--muted)}
+.fields{display:grid;gap:12px;max-width:560px}label{display:grid;gap:4px;font-weight:600}label small{font-weight:400;color:var(--muted)}
+[hidden]{display:none!important}#msg{min-height:1.4em;margin:0 0 10px}.bad{color:var(--bad)}.ok{color:var(--ok)}
+@media (max-width:720px){body{flex-direction:column}aside{width:auto;flex-direction:row;overflow-x:auto;padding:10px}aside h1{display:none}.out{margin-top:0!important}main{padding:16px}}
+</style></head><body>
+<aside><h1>Admin</h1><button data-go="orders" aria-current="page">Orders</button><button data-go="packages">Packages</button><button data-go="settings">Settings</button><button data-go="account">Account</button><button id="logout" class="out">Sign out</button></aside>
+<main><p id="msg" role="alert"></p>
+
+<section id="orders"><h2>Orders</h2><p class="sub">Check each payment in your bank or UPI app, then mark the order Completed after sending the diamonds.</p>
+<div class="stats" id="stats"></div>
+<div class="tools"><select id="filter" aria-label="Filter by status"><option value="">All statuses</option><option>Payment submitted</option><option>Awaiting payment</option><option>Completed</option><option>Rejected</option></select><button class="btn" id="refresh">Refresh</button></div>
+<div class="card wrap"><table><thead><tr><th>Order</th><th>Profile ID</th><th>Phone</th><th>Diamonds</th><th>Amount</th><th>UTR</th><th>Date</th><th>Status</th></tr></thead><tbody id="obody"></tbody></table></div></section>
+
+<section id="packages" hidden><h2>Packages</h2><p class="sub">Change prices, hide a package from the store, or add a new one.</p>
+<div class="card tools" style="align-items:center"><input id="nd" type="number" min="1" step="1" placeholder="Diamonds" aria-label="Diamonds"><input id="np" type="number" min="0" step="0.01" placeholder="Price (₹)" aria-label="Price"><button class="btn primary" id="addp">Add package</button></div>
+<div class="card wrap"><table><thead><tr><th>Diamonds</th><th>Price (₹)</th><th>Shown in store</th><th></th></tr></thead><tbody id="pbody"></tbody></table></div></section>
+
+<section id="settings" hidden><h2>Settings</h2><p class="sub">These control the store everyone sees.</p>
+<div class="card fields">
+<label>Store status<select id="s_status"><option value="active">Active: customers can order</option><option value="locked">Locked: ordering paused</option></select></label>
+<label>Notice banner<small>Shown at the top of the store. Leave empty for none.</small><input id="s_notice"></label>
+<label>Store name<input id="s_store_name"></label>
+<label>Your UPI ID<small>Customers pay to this ID. Example: name@bank</small><input id="s_upi_id" autocomplete="off"></label>
+<label>Name shown in UPI apps<input id="s_upi_name"></label>
+<label>Call link<input id="s_support_call"></label><label>WhatsApp link<input id="s_support_whatsapp"></label><label>Helpline group link<input id="s_support_group"></label>
+<label>Terms and conditions<textarea id="s_terms" rows="3"></textarea></label><label>Privacy policy<textarea id="s_privacy" rows="3"></textarea></label>
+<div><button class="btn primary" id="savs">Save settings</button> <span id="smsg"></span></div></div></section>
+
+<section id="account" hidden><h2>Account</h2><p class="sub">Change your admin password. Use at least 10 characters.</p>
+<div class="card fields"><input id="cp" type="password" autocomplete="current-password" placeholder="Current password" aria-label="Current password"><input id="npw" type="password" autocomplete="new-password" placeholder="New password" aria-label="New password"><div><button class="btn primary" id="chg">Change password</button> <span id="cmsg"></span></div></div></section>
+</main>
+<script>
+const $=s=>document.querySelector(s),money=n=>"₹"+Number(n).toFixed(2).replace(/\.00$/,"");
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const SET=["status","notice","store_name","upi_id","upi_name","support_call","support_whatsapp","support_group","terms","privacy"];
+let pendingDel=null;
+async function api(u,m="GET",b){
+  const r=await fetch(u,{method:m,headers:b?{"Content-Type":"application/json"}:{},body:b?JSON.stringify(b):undefined});
+  if(r.status===401){location.href="/admin-login.html";throw new Error("signed out")}
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Something went wrong.");return d}
+const fail=e=>{if(e.message==="signed out")return;$("#msg").className="bad";$("#msg").textContent=e.message;setTimeout(()=>$("#msg").textContent="",6000)};
+function show(id){document.querySelectorAll("main section").forEach(s=>s.hidden=s.id!==id);
+  document.querySelectorAll("aside button[data-go]").forEach(b=>b.dataset.go===id?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"))}
+document.querySelectorAll("aside button[data-go]").forEach(b=>b.onclick=()=>location.hash=b.dataset.go);
+const route=()=>{const h=location.hash.slice(1);show(["orders","packages","settings","account"].includes(h)?h:"orders")};addEventListener("hashchange",route);
+
+async function loadOrders(){
+  const [st,rows]=await Promise.all([api("/api/admin/stats"),api("/api/admin/orders?status="+encodeURIComponent($("#filter").value))]);
+  $("#stats").innerHTML=[[st.toVerify,"Payments to check"],[st.today,"Orders today"],[st.completed,"Completed"],[money(st.revenue),"Completed revenue"]].map(i=>`<div class="card stat" style="margin:0"><b>${i[0]}</b><span>${i[1]}</span></div>`).join("");
+  $("#obody").innerHTML=rows.length?rows.map(o=>`<tr class="${o.status==="Payment submitted"?"hot":""}"><td>#${o.id}</td><td>${esc(o.profile_id)}</td><td>${esc(o.phone)}</td><td>💎 ${o.diamonds*o.qty}</td><td>${money(o.amount)}</td><td>${esc(o.utr)||"–"}</td><td>${esc(o.created)}</td>
+  <td><select data-oid="${o.id}" aria-label="Status for order ${o.id}">${["Awaiting payment","Payment submitted","Completed","Rejected"].map(s=>`<option${s===o.status?" selected":""}>${s}</option>`).join("")}</select></td></tr>`).join("")
+  :'<tr><td colspan="8" class="empty">No orders here yet. New orders appear after a customer pays.</td></tr>';
+}
+$("#obody").onchange=async e=>{try{await api("/api/admin/orders/"+e.target.dataset.oid,"PATCH",{status:e.target.value});await loadOrders()}catch(x){fail(x)}};
+$("#filter").onchange=()=>loadOrders().catch(fail);$("#refresh").onclick=()=>loadOrders().catch(fail);
+
+async function loadPackages(){
+  const rows=await api("/api/admin/packages");
+  $("#pbody").innerHTML=rows.length?rows.map(p=>`<tr><td>💎 ${p.diamonds}</td><td><input type="number" min="0" step="0.01" value="${p.price}" data-pp="${p.id}" aria-label="Price for ${p.diamonds} diamonds"></td>
+  <td><input type="checkbox" data-pe="${p.id}" ${p.enabled?"checked":""} aria-label="Show ${p.diamonds} diamonds in store"></td>
+  <td><button class="btn primary" data-save="${p.id}">Save</button> ${pendingDel===p.id?`<button class="btn danger" data-del="${p.id}">Confirm delete</button> <button class="btn" data-keep="1">Keep</button>`:`<button class="btn" data-ask="${p.id}">Delete</button>`}</td></tr>`).join("")
+  :'<tr><td colspan="4" class="empty">No packages yet. Add one above.</td></tr>';
+}
+$("#pbody").onclick=async e=>{const t=e.target;try{
+  if(t.dataset.save){const id=t.dataset.save;await api("/api/admin/packages/"+id,"PATCH",{price:parseFloat($(`[data-pp="${id}"]`).value),enabled:$(`[data-pe="${id}"]`).checked});t.textContent="Saved";setTimeout(()=>t.textContent="Save",1500);return}
+  if(t.dataset.ask)pendingDel=+t.dataset.ask;else if(t.dataset.keep)pendingDel=null;else if(t.dataset.del){await api("/api/admin/packages/"+t.dataset.del,"DELETE");pendingDel=null}else return;
+  await loadPackages()}catch(x){fail(x)}};
+$("#addp").onclick=async()=>{try{await api("/api/admin/packages","POST",{diamonds:parseInt($("#nd").value,10),price:parseFloat($("#np").value)});$("#nd").value=$("#np").value="";await loadPackages()}catch(x){fail(x)}};
+
+async function loadSettings(){const s=await api("/api/admin/settings");SET.forEach(k=>$("#s_"+k).value=s[k]||"")}
+$("#savs").onclick=async()=>{const b={};SET.forEach(k=>b[k]=$("#s_"+k).value);
+  try{await api("/api/admin/settings","PUT",b);$("#smsg").className="ok";$("#smsg").textContent="Saved. The store is updated."}catch(x){$("#smsg").className="bad";$("#smsg").textContent=x.message}};
+$("#chg").onclick=async()=>{try{await api("/api/admin/password","POST",{current:$("#cp").value,next:$("#npw").value});$("#cmsg").className="ok";$("#cmsg").textContent="Password changed.";$("#cp").value=$("#npw").value=""}catch(x){$("#cmsg").className="bad";$("#cmsg").textContent=x.message}};
+$("#logout").onclick=async()=>{await fetch("/api/admin/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});location.href="/admin-login.html"};
+route();Promise.all([loadOrders(),loadPackages(),loadSettings()]).catch(fail);setInterval(()=>loadOrders().catch(()=>{}),30000);
+</script></body></html>

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Admin sign in</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#f3f5f2;--surface:#fff;--ink:#17231f;--muted:#66756f;--line:#dde3df;--brand:#0f6b5c;--bad:#b91c1c;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1513;--surface:#16201d;--ink:#e6efeb;--muted:#8fa39b;--line:#26332f;--brand:#3fb59f;--bad:#f87171}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+form{width:100%;max-width:340px;display:grid;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:22px}
+h1{margin:0;font-size:22px}p{margin:0;color:var(--muted)}
+input,button{font:inherit;padding:9px 11px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);width:100%}
+button{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700;cursor:pointer}
+#err{color:var(--bad);min-height:1.4em;font-size:14px}
+</style></head><body>
+<form id="f"><h1>Sign in</h1><p>Enter your admin details to open the store panel.</p>
+<input id="u" name="username" autocomplete="username" placeholder="Username" aria-label="Username" required>
+<input id="p" name="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required>
+<div id="err" role="alert"></div><button>Sign in</button></form>
+<script>
+document.getElementById('f').onsubmit=async e=>{
+  e.preventDefault();
+  const r=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u.value.trim(),password:p.value})});
+  if(r.ok)location.href='/admin';else document.getElementById('err').textContent=(await r.json()).error;
+};
+</script></body></html>

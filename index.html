@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>IMO Recharge</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#0b1020;--card:#141b2f;--line:#26304d;--ink:#eef2ff;--muted:#93a0c4;--blue:#2f80ff;--gold:#ffc83d;--bad:#ff6b6b;--ok:#4ade80}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+#notice{background:var(--gold);color:#241a00;padding:10px 16px;text-align:center;font-weight:700}
+header{text-align:center;padding:26px 16px 8px}header h1{margin:0;font-size:28px}header p{margin:4px 0 14px;color:var(--muted)}
+main{max-width:720px;margin:0 auto;padding:0 16px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.btn,button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 16px;text-decoration:none;display:inline-block}
+.primary{background:var(--blue);border-color:var(--blue);font-weight:700;color:#fff}.primary:disabled{opacity:.5;cursor:not-allowed}
+input{font:inherit;width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:#0e1528;color:var(--ink);margin-bottom:8px}
+small,.muted{color:var(--muted)}a{color:#8db8ff}
+h2{font-size:18px;margin:20px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pk{text-align:center;padding:14px 8px;background:var(--card);border:2px solid var(--line)}
+.pk[aria-pressed="true"]{border-color:var(--blue);background:#17284d}.pk b{display:block;font-size:20px}.pk span{color:var(--gold);font-weight:700}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;position:sticky;bottom:10px}
+.qty{display:flex;align-items:center;gap:10px}.qty button{width:36px;padding:6px}
+#err{color:var(--bad);min-height:1.4em;margin:0 0 8px}
+footer{text-align:center;color:var(--muted);display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:24px}
+footer button{all:unset;cursor:pointer;color:#8db8ff}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;max-width:440px;width:calc(100% - 32px);padding:20px}
+dialog::backdrop{background:rgba(0,0,0,.65)}dialog h3{margin:0 0 10px}
+table{width:100%;border-collapse:collapse}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}.copy{margin-left:8px;padding:2px 10px}
+</style></head><body>
+<div id="notice" hidden role="status"></div>
+<header><h1>IMO Recharge</h1><p id="pw"></p><a id="call" class="btn" href="#" target="_blank" rel="noopener">Need help? Call now</a></header>
+<main>
+<div class="card"><input id="pid" placeholder="🆔 IMO Profile ID" autocomplete="off" aria-label="IMO Profile ID">
+<input id="ph" placeholder="📱 Phone number" inputmode="numeric" autocomplete="tel" aria-label="Phone number">
+<small>Diamonds are sent to this Profile ID only. <a href="#" id="findid">Where do I find my ID?</a></small>
+<div class="row" style="justify-content:flex-start"><button id="myo">🔍 My orders</button></div></div>
+<h2>Select diamond package</h2><div id="pk" class="grid"></div>
+<div class="card bar" style="margin-top:14px"><div class="qty"><button id="m" aria-label="Less">−</button><b id="q">1</b><button id="p" aria-label="More">+</button></div>
+<div>Total 💎 <b id="td">0</b> · <b id="ta">₹0</b></div><button id="pay" class="primary" disabled>Pay now</button></div>
+<p id="err" role="alert"></p>
+<div class="card"><b>🎧 Helpline and customer support</b><p class="row" style="justify-content:flex-start;flex-wrap:wrap"><a class="btn" id="swa" target="_blank" rel="noopener">💬 WhatsApp</a><a class="btn" id="sgr" target="_blank" rel="noopener">👥 IMO helpline group</a></p></div>
+<footer><button id="bt">Terms and conditions</button><button id="bp">Privacy policy</button></footer>
+</main>
+
+<dialog id="dFind"><h3>Find your IMO Profile ID</h3><p>Open the IMO app, tap your profile picture, then copy the ID shown under your name.</p><div class="row"><button data-close>Close</button></div></dialog>
+<dialog id="dText"><h3 id="tt"></h3><p id="tb"></p><div class="row"><button data-close>Close</button></div></dialog>
+<dialog id="dOrders"><h3>My orders</h3><p class="muted">Enter your phone number and Profile ID above, then check.</p><div id="ol"></div><div class="row"><button class="primary" id="chk">Check orders</button><button data-close>Close</button></div></dialog>
+<dialog id="dPay"><h3 id="payT">Pay by UPI</h3><div id="payB"></div></dialog>
+<script>
+const $=s=>document.querySelector(s),money=n=>"₹"+Number(n).toFixed(2).replace(/\.00$/,"");
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let cfg,sel=null,qty=1;
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+async function post(u,b){const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Something went wrong. Please try again.");return d}
+function total(){const p=cfg.packages.find(x=>x.id===sel);$("#q").textContent=qty;$("#td").textContent=p?p.diamonds*qty:0;$("#ta").textContent=money(p?p.price*qty:0);$("#pay").disabled=!p||cfg.status!=="active"}
+async function init(){
+  cfg=await (await fetch("/api/public/config")).json();
+  document.title=cfg.storeName+" · IMO Recharge";$("#pw").textContent="Powered by "+cfg.storeName;
+  if(cfg.notice){$("#notice").hidden=false;$("#notice").textContent=cfg.notice}
+  $("#call").href=cfg.support.call||"#";$("#swa").href=cfg.support.whatsapp||"#";$("#sgr").href=cfg.support.group||"#";
+  $("#pk").innerHTML=cfg.packages.map(p=>`<button class="pk" data-id="${p.id}" aria-pressed="false"><b>💎 ${p.diamonds}</b><span>${money(p.price)}</span></button>`).join("")||'<p class="muted">No packages are available right now.</p>';
+  if(cfg.status!=="active"){$("#err").textContent="Recharge is paused right now. Please check back soon."}
+  total();
+}
+$("#pk").onclick=e=>{const b=e.target.closest(".pk");if(!b)return;sel=+b.dataset.id;document.querySelectorAll(".pk").forEach(x=>x.setAttribute("aria-pressed",x===b));total()};
+$("#m").onclick=()=>{qty=Math.max(1,qty-1);total()};$("#p").onclick=()=>{qty=Math.min(20,qty+1);total()};
+$("#findid").onclick=e=>{e.preventDefault();$("#dFind").showModal()};
+$("#bt").onclick=()=>{$("#tt").textContent="Terms and conditions";$("#tb").textContent=cfg.terms;$("#dText").showModal()};
+$("#bp").onclick=()=>{$("#tt").textContent="Privacy policy";$("#tb").textContent=cfg.privacy;$("#dText").showModal()};
+$("#myo").onclick=()=>{$("#ol").innerHTML="";$("#dOrders").showModal()};
+$("#chk").onclick=async()=>{
+  try{const rows=await post("/api/public/track",{phone:$("#ph").value,profileId:$("#pid").value.trim()});
+  $("#ol").innerHTML=rows.length?`<table><tr><th>Order</th><th>💎</th><th>Amount</th><th>Status</th></tr>${rows.map(r=>`<tr><td>#${r.id}</td><td>${r.diamonds}</td><td>${money(r.amount)}</td><td>${esc(r.status)}</td></tr>`).join("")}</table>`:'<p class="muted">No orders found for this phone number and ID.</p>'}
+  catch(e){$("#ol").innerHTML=`<p style="color:var(--bad)">${esc(e.message)}</p>`}
+};
+$("#pay").onclick=async()=>{
+  $("#err").textContent="";
+  try{
+    const o=await post("/api/public/orders",{profileId:$("#pid").value,phone:$("#ph").value,packageId:sel,qty});
+    const link=`upi://pay?pa=${encodeURIComponent(o.upiId)}&pn=${encodeURIComponent(o.upiName)}&am=${o.amount}&cu=INR&tn=${encodeURIComponent("Order "+o.id)}`;
+    $("#payT").textContent="Pay "+money(o.amount)+" · Order #"+o.id;
+    $("#payB").innerHTML=`<p>Send exactly <b>${money(o.amount)}</b> to this UPI ID:</p><p><b id="upi">${esc(o.upiId)}</b><button class="copy" id="cp">Copy</button></p>
+    <p><a class="btn primary" href="${link}">Open UPI app</a></p>
+    <p class="muted">After paying, enter the UTR or transaction ID from your UPI app. We credit 💎 ${o.diamonds} after checking your payment.</p>
+    <input id="utr" placeholder="UTR / transaction ID" aria-label="UTR or transaction ID" autocomplete="off"><p id="perr" style="color:var(--bad);margin:0"></p>
+    <div class="row"><button id="done" class="primary">I have paid</button></div>`;
+    $("#cp").onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(o.upiId);
+    $("#done").onclick=async()=>{try{await post(`/api/public/orders/${o.id}/payment`,{token:o.token,utr:$("#utr").value});
+      $("#payT").textContent="Payment received for checking";$("#payB").innerHTML=`<p>Thank you. Order <b>#${o.id}</b> is being checked. Use <b>My orders</b> to see when the diamonds are sent.</p><div class="row"><button data-close class="primary" onclick="this.closest('dialog').close()">Close</button></div>`}
+      catch(e){$("#perr").textContent=e.message}};
+    $("#dPay").showModal();
+  }catch(e){$("#err").textContent=e.message}
+};
+init().catch(()=>{$("#err").textContent="Could not load the store. Please refresh the page."});
+</script></body></html>
